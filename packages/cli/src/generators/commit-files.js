@@ -30,9 +30,7 @@ const createLog = () => {
     // Prints the lines of a diff, where each part names its color
     colored: (parts) => {
       const text = parts
-        .map(({ color, message }) =>
-          color ? DIFF_COLORS[color](message) : message,
-        )
+        .map(({ color, message }) => DIFF_COLORS[color]?.(message) ?? message)
         .join('');
       process.stdout.write(text);
     },
