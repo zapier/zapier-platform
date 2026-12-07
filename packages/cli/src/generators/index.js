@@ -9,6 +9,7 @@ const { PACKAGE_VERSION, PLATFORM_PACKAGE } = require('../constants');
 const authFilesCodegen = require('../utils/auth-files-codegen');
 const { createFileEditor } = require('../utils/esm-wrapper');
 const { commitFiles } = require('./commit-files');
+const { installDependencies } = require('./install-dependencies');
 
 const writeGenericReadme = (gen) => {
   gen.fs.copyTpl(
@@ -349,6 +350,7 @@ const generateProject = async (options) => {
   await commitFiles(gen.fs, {
     transforms: [jsFilter, prettier({ singleQuote: true }), jsFilter.restore],
   });
+  await installDependencies(gen.fs);
 };
 
 module.exports = {

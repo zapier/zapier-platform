@@ -5,6 +5,7 @@ const path = require('path');
 
 const { createFileEditor } = require('../utils/esm-wrapper');
 const { commitFiles } = require('./commit-files');
+const { installDependencies } = require('./install-dependencies');
 
 const confirmOverwrite = async () => {
   const prompts = [
@@ -48,6 +49,7 @@ const pullFiles = async ({ sourceFiles, srcDir, dstDir }) => {
     editor.copy(path.join(srcDir, file), path.join(dstDir, file));
   }
   await commitFiles(editor);
+  await installDependencies(editor);
 
   console.log(colors.green('zapier pull completed successfully'));
 };

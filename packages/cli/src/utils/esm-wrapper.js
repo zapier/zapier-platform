@@ -65,6 +65,16 @@ async function createFileEditor() {
 }
 
 /**
+ * Tell whether the last commit wrote or deleted a file
+ * @param {Object} file - A file from the editor's `store`
+ * @returns {Promise<boolean>} True if the commit changed the file on disk
+ */
+async function isFileCommitted(file) {
+  const state = await import('mem-fs-editor/state');
+  return state.isFileCommitted(file);
+}
+
+/**
  * Create a transform that asks before it overwrites a changed file
  * @param {Object} adapter - Provides prompt, separator, queue, and log
  * @returns {Promise<Object>} File transform stream
@@ -98,4 +108,5 @@ module.exports = {
   createFileEditor,
   createUpdateNotifier,
   createYoResolveTransform,
+  isFileCommitted,
 };
