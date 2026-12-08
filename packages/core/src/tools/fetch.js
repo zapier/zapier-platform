@@ -4,6 +4,8 @@ const { Writable } = require('stream');
 
 const fetch = require('node-fetch');
 
+const { createGuardedAgent } = require('./outbound-address-guard');
+
 // XXX: PatchedRequest is to get past node-fetch's check that forbids GET requests
 // from having a body here:
 // https://github.com/node-fetch/node-fetch/blob/v2.6.0/src/request.js#L75-L78
@@ -51,6 +53,9 @@ class PatchedRequest extends fetch.Request {
 }
 
 const newFetch = (url, opts) => {
+  // Checks the target address of the request and of every redirect hop.
+  opts = { ...opts, agent: createGuardedAgent(opts && opts.agent) };
+
   const request = new PatchedRequest(url, opts);
 
   // fetch actually accepts a Request object as an argument. It'll clone the
