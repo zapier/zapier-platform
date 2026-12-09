@@ -132,4 +132,18 @@ describe('loadLegacyZap', () => {
     const Zap = loadLegacyZap(compiledApp);
     should(Zap).have.property('foo_pre_poll');
   });
+
+  it('only loads an own scriptingSource', () => {
+    const source = 'var Zap = { prototype: true };';
+
+    const inheritsLegacy = Object.create({
+      legacy: { scriptingSource: source },
+    });
+    should(loadLegacyZap(inheritsLegacy)).equal(null);
+
+    const inheritsSource = {
+      legacy: Object.create({ scriptingSource: source }),
+    };
+    should(loadLegacyZap(inheritsSource)).equal(null);
+  });
 });

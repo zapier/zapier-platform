@@ -4,6 +4,8 @@ const vm = require('vm');
 const crypto = require('crypto');
 const lodash = require('lodash');
 
+const { getOwn } = require('../tools/data');
+
 const {
   ErrorException,
   HaltedException,
@@ -131,7 +133,7 @@ const createLegacyBeforeRequest = (app, onDump) => {
 // single Zap object literal, so it all has to evaluate before any one
 // property can be read off it — including unrelated top-level code.
 const loadLegacyZap = (compiledApp) => {
-  const src = compiledApp.legacy && compiledApp.legacy.scriptingSource;
+  const src = getOwn(getOwn(compiledApp, 'legacy'), 'scriptingSource');
   if (!src) {
     return null;
   }

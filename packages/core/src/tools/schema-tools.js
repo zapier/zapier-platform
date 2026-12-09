@@ -35,11 +35,13 @@ const findSourceRequireFunctions = (appRaw) => {
     if (obj && typeof obj === 'object') {
       const numKeys = Object.keys(obj).length;
       if (numKeys === 1 || numKeys === 2) {
-        if (typeof obj.source === 'string' && obj.source.includes('return')) {
-          const args = obj.args || ['z', 'bundle'];
-          obj = makeFunction(obj.source, args);
-        } else if (typeof obj.require === 'string' && obj.require) {
-          obj = requireOrLazyError(obj.require);
+        const source = dataTools.getOwn(obj, 'source');
+        const requirePath = dataTools.getOwn(obj, 'require');
+        if (typeof source === 'string' && source.includes('return')) {
+          const args = dataTools.getOwn(obj, 'args') || ['z', 'bundle'];
+          obj = makeFunction(source, args);
+        } else if (typeof requirePath === 'string' && requirePath) {
+          obj = requireOrLazyError(requirePath);
         }
       }
     }

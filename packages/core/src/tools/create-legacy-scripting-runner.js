@@ -5,13 +5,13 @@ const path = require('path');
 const _ = require('lodash');
 const semver = require('semver');
 
+const { getOwn } = require('./data');
+
 const createLegacyScriptingRunner = (z, input) => {
   const app = _.get(input, '_zapier.app');
 
-  // once we have node 14 everywhere, this can be:
-  // let source = _.get(app, 'legacy.scriptingSource') ?? app.legacyScriptingSource;
-  let source = _.get(app, 'legacy.scriptingSource');
-  source = source === undefined ? app.legacyScriptingSource : source;
+  let source = getOwn(getOwn(app, 'legacy'), 'scriptingSource');
+  source = source === undefined ? getOwn(app, 'legacyScriptingSource') : source;
 
   if (source === undefined) {
     // Don't initialize z.legacyScripting for a pure CLI app

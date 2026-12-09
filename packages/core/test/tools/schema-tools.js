@@ -72,5 +72,40 @@ describe('schema-tools', () => {
         Promise.resolve(456),
       ).should.finally.eql(579);
     });
+
+    describe('with prototype properties', () => {
+      const inheriting = (inherited, own) =>
+        Object.assign(Object.create(inherited), own);
+
+      it('should only compile an own source', () => {
+        const field = inheriting(
+          { source: 'return "prototype";' },
+          { key: 'a' },
+        );
+        const app = schemaTools.findSourceRequireFunctions({
+          inputFields: [field],
+        });
+        app.inputFields[0].should.not.be.a.Function();
+        app.inputFields[0].key.should.eql('a');
+      });
+
+      it('should only use own args', () => {
+        const perform = inheriting(
+          { args: ['bundle', 'z'] },
+          { source: 'return bundle;' },
+        );
+        const app = schemaTools.findSourceRequireFunctions({ perform });
+        return app.perform('z', 'bundle').should.finally.eql('bundle');
+      });
+
+      it('should only require an own path', () => {
+        const funcPath = path.resolve('test/moduleuserapp/export-func');
+        const field = inheriting({ require: funcPath }, { key: 'a' });
+        const app = schemaTools.findSourceRequireFunctions({
+          inputFields: [field],
+        });
+        app.inputFields[0].should.not.be.a.Function();
+      });
+    });
   });
 });

@@ -9,7 +9,29 @@ const MAX_KEY_PARTS = 6;
 const undoCurlyReplacement = (str) =>
   str ? str.replace(/{{\s*bundle\.[^.]+\.([^}\s]+)\s*}}/g, '{{$1}}') : str;
 
+// Taken now, so that later changes to them do not affect unflattenObject.
+const { hasOwnProperty } = Object.prototype;
+const { apply } = Reflect;
+const { defineProperty } = Object;
+const hasOwn = (obj, key) => apply(hasOwnProperty, obj, [key]);
+
+// Like obj[key] = value, but always defines an own property of obj.
+const setOwn = (obj, key, value) => {
+  if (Object(obj) === obj) {
+    defineProperty(obj, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
+};
+
 // Unflatten from {key__child: value} to {key: {child: value}}
+//
+// A key part descends only into a value the data holds itself. Any other part,
+// including one named like a method every object has (`toString`), gets a new
+// object.
 const unflattenObject = (data, separator = '__') => {
   if (Object(data) !== data || _.isArray(data)) {
     return data;
@@ -31,12 +53,16 @@ const unflattenObject = (data, separator = '__') => {
       let currentProp = data;
 
       for (i = 0; i < keyParts.length; i++) {
-        currentProp[keyParts[i]] = currentProp[keyParts[i]] || {};
+        const part = keyParts[i];
+        const nextProp = (hasOwn(currentProp, part) && currentProp[part]) || {};
+        setOwn(currentProp, part, nextProp);
         previousProp = currentProp;
-        currentProp = currentProp[keyParts[i]];
+        // Not read back from currentProp: a string or a number cannot be
+        // written to.
+        currentProp = nextProp;
       }
 
-      previousProp[keyParts[i - 1]] = value;
+      setOwn(previousProp, keyParts[i - 1], value);
 
       delete data[key];
     }

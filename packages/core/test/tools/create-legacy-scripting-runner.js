@@ -108,4 +108,27 @@ describe('create-legacy-scripting-runner', () => {
       require(createLegacyScriptingRunnerPath);
     }
   });
+
+  describe('with a scripting source on a prototype', () => {
+    const createLegacyScriptingRunner = require('../../src/tools/create-legacy-scripting-runner');
+    const source = 'var Zap = { prototype: true };';
+
+    it('should only use an own legacyScriptingSource', () => {
+      const app = Object.create({ legacyScriptingSource: source });
+      const runner = createLegacyScriptingRunner({}, { _zapier: { app } });
+      should(runner).equal(null);
+    });
+
+    it('should only use an own legacy.scriptingSource', () => {
+      const app = { legacy: Object.create({ scriptingSource: source }) };
+      const runner = createLegacyScriptingRunner({}, { _zapier: { app } });
+      should(runner).equal(null);
+    });
+
+    it('should use an own scripting source', () => {
+      const app = { legacy: { scriptingSource: 'var Zap = {};' } };
+      const runner = createLegacyScriptingRunner({}, { _zapier: { app } });
+      should(runner).not.equal(null);
+    });
+  });
 });

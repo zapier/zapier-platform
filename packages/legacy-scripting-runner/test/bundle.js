@@ -1,8 +1,8 @@
-require('should');
+const should = require('should');
 
 const _ = require('lodash');
 
-const { bundleConverter } = require('../bundle');
+const { bundleConverter, unflattenObject } = require('../bundle');
 
 describe('bundleConverter', () => {
   const defaultBundle = {
@@ -1223,5 +1223,65 @@ describe('bundleConverter', () => {
         `Expected bundle mismatch for "${eventName}".`,
       );
     });
+  });
+});
+
+describe('unflattenObject', () => {
+  it('should nest keys that contain the separator', () => {
+    const data = unflattenObject({
+      plain: 'a',
+      parent__child: 'b',
+      parent__other__deep: 'c',
+      __leading: 'd',
+      trailing__: 'e',
+    });
+    data.should.eql({
+      plain: 'a',
+      parent: { child: 'b', other: { deep: 'c' } },
+      __leading: 'd',
+      trailing__: 'e',
+    });
+  });
+
+  it('should write into an object or a list that the data already holds', () => {
+    const data = unflattenObject({
+      parent: { kept: 1 },
+      parent__child: 'b',
+      items: ['one', 'two'],
+      items__1: 'TWO',
+    });
+    data.should.eql({
+      parent: { kept: 1, child: 'b' },
+      items: ['one', 'TWO'],
+    });
+  });
+
+  it('should nest a key part named like an object method', () => {
+    const data = unflattenObject({
+      toString__label: 'a',
+      valueOf__amount: 1,
+    });
+    Object.keys(data).should.eql(['toString', 'valueOf']);
+    data.toString.should.eql({ label: 'a' });
+    data.valueOf.should.eql({ amount: 1 });
+  });
+
+  it('should nest a key part named like a list method into the list', () => {
+    const data = unflattenObject({
+      items: ['one'],
+      items__push__label: 'a',
+    });
+    data.items[0].should.eql('one');
+    Object.keys(data.items).should.eql(['0', 'push']);
+    data.items.push.should.eql({ label: 'a' });
+  });
+
+  it("should leave a string's methods alone", () => {
+    const data = unflattenObject({
+      name: 'text',
+      name__toUpperCase__label: 'a',
+    });
+    data.name.should.eql('text');
+    should(''.toUpperCase.label).equal(undefined);
   });
 });
