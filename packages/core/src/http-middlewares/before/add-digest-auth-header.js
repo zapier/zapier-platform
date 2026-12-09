@@ -5,6 +5,7 @@ const fetch = require('node-fetch');
 const { NotImplementedError } = require('../../errors');
 const { md5 } = require('../../tools/hashing');
 const { parseDictHeader } = require('../../tools/http');
+const { createGuardedAgent } = require('../../tools/outbound-address-guard');
 
 const buildDigestHeader = (username, password, url, method, creds) => {
   if (creds.algorithm && creds.algorithm.toUpperCase() !== 'MD5') {
@@ -58,7 +59,11 @@ const addDigestAuthHeader = async (request, z, bundle) => {
   // necessary info from WWW-Authenticate header to do digest auth.
   // TODO: May reuse nonce to save a request
   const method = request.method || 'GET';
-  const res = await fetch(request.url, { method });
+  // This request is sent outside the fetch wrapper, so it needs the guard too.
+  const res = await fetch(request.url, {
+    method,
+    agent: createGuardedAgent(request.agent),
+  });
 
   if (res.status === 401) {
     let credstr = res.headers.get('www-authenticate');
