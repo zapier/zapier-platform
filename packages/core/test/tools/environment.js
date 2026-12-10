@@ -4,7 +4,10 @@ const path = require('path');
 const should = require('should');
 
 const tools = require('../../src/tools/exported');
-const { cleanEnvironment } = require('../../src/tools/environment');
+const {
+  applyEnvironment,
+  cleanEnvironment,
+} = require('../../src/tools/environment');
 let env;
 
 describe('read env', () => {
@@ -118,5 +121,37 @@ describe('cleanEnvironment', () => {
     cleanEnvironment();
 
     should.not.exist(process.env._ZAPIER_ONE_TIME_SECRET);
+  });
+});
+
+describe('applyEnvironment', () => {
+  let env;
+
+  beforeEach(() => {
+    env = Object.assign({}, process.env);
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  it("should copy the event's environment into process.env", () => {
+    applyEnvironment({ environment: { CITY: 'boulder' } });
+    process.env.CITY.should.equal('boulder');
+  });
+
+  it("should only copy the event's own environment", () => {
+    const event = Object.create({ environment: { CITY: 'prototype' } });
+    applyEnvironment(event);
+    should.not.exist(process.env.CITY);
+  });
+
+  it('should only copy own variables', () => {
+    const environment = Object.assign(Object.create({ CITY: 'prototype' }), {
+      NAME: 'david',
+    });
+    applyEnvironment({ environment });
+    process.env.NAME.should.equal('david');
+    should.not.exist(process.env.CITY);
   });
 });

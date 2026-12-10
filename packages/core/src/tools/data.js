@@ -12,6 +12,14 @@ const isPlainObj = (o) => {
   );
 };
 
+// Taken now, so that later changes to them do not affect getOwn.
+const { hasOwnProperty } = Object.prototype;
+const { apply } = Reflect;
+
+// Returns obj[key] if obj holds key itself, and undefined otherwise.
+const getOwn = (obj, key) =>
+  obj != null && apply(hasOwnProperty, obj, [key]) ? obj[key] : undefined;
+
 const comparison = (obj, needle) => obj === needle;
 
 const getObjectType = (obj) => {
@@ -337,6 +345,7 @@ module.exports = {
   flattenPaths,
   genId,
   getObjectType,
+  getOwn,
   isPlainObj,
   jsonCopy,
   memoizedFindMapDeep,

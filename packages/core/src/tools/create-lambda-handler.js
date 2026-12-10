@@ -14,8 +14,10 @@ const createApp = require('../create-app');
 const createHttpPatch = require('./create-http-patch');
 const createInput = require('./create-input');
 const createLogger = require('./create-logger');
+const { getOwn } = require('./data');
 const createRpcClient = require('./create-rpc-client');
 const environmentTools = require('./environment');
+const { lockBuiltins, checkBuiltins } = require('./lock-builtins');
 const schemaTools = require('./schema');
 const redactUrlSecrets = require('./redact-url-secrets');
 const wrapFetchWithLogger = require('./fetch-logger');
@@ -162,16 +164,17 @@ const loadApp = async (event, rpc, appRawOrPath) => {
     appRaw = appRawOrPath;
   }
 
-  if (event && event.appRawOverride) {
+  const appRawOverride = getOwn(event, 'appRawOverride');
+  if (appRawOverride) {
     if (
-      Array.isArray(event.appRawOverride) &&
-      event.appRawOverride.length > 1 &&
-      !event.appRawOverride[0]
+      Array.isArray(appRawOverride) &&
+      appRawOverride.length > 1 &&
+      !appRawOverride[0]
     ) {
-      event.appRawOverride[0] = appRaw;
+      appRawOverride[0] = appRaw;
     }
 
-    return getAppRawOverride(rpc, event.appRawOverride);
+    return getAppRawOverride(rpc, appRawOverride);
   }
 
   return appRaw;
@@ -179,6 +182,10 @@ const loadApp = async (event, rpc, appRawOrPath) => {
 
 const createLambdaHandler = (appRawOrPath) => {
   const handlerPromise = async (event, context = {}) => {
+    // If an earlier invocation changed the built-ins, force exit the process.
+    // The backend will try again via @retry(ProcessExitedException).
+    checkBuiltins();
+
     // If we're running out of memory or file descriptors, force exit the process.
     // The backend will try again via @retry(ProcessExitedException).
     checkMemory(event);
@@ -247,6 +254,9 @@ const createLambdaHandler = (appRawOrPath) => {
         try {
           const appRaw = await loadApp(event, rpc, appRawOrPath);
           const app = createApp(appRaw);
+
+          // The app's code has loaded and none of it has run yet.
+          lockBuiltins();
 
           const { skipHttpPatch } = appRaw.flags || {};
           // Adds logging for _all_ kinds of http(s) requests, no matter the library

@@ -1,9 +1,9 @@
 'use strict';
 
-const _ = require('lodash');
 const path = require('path');
 const dotenv = require('dotenv');
 
+const { getOwn } = require('./data');
 const ensurePath = require('./ensure-path');
 
 const { IS_TESTING } = require('../constants');
@@ -14,7 +14,7 @@ const ENV_VARS_TO_CLEAN = ['_ZAPIER_ONE_TIME_SECRET'];
 // for convenience and compatibility with native environment vars.
 const applyEnvironment = (event) => {
   event = ensurePath(event, 'bundle');
-  _.extend(process.env, event.environment || {});
+  Object.assign(process.env, getOwn(event, 'environment') || {});
 };
 
 // Remove junk from process.env.
