@@ -1,3 +1,7 @@
+## 4.0.9
+
+- :bug: `unflattenObject` nests each part of a key only into a value the data holds itself, so key parts named like object methods (such as `toString__label`) nest as plain data ([#1381](https://github.com/zapier/zapier-platform/pull/1381))
+
 ## 4.0.8
 
 - :hammer: Bump `@xmldom/xmldom` from 0.8.11 to 0.8.13 ([#1286](https://github.com/zapier/zapier-platform/pull/1286))
