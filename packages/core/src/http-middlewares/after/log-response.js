@@ -2,6 +2,8 @@
 
 const stream = require('stream');
 
+const { PARSED_JSON_CONTENT, PARSED_JSON_DATA } = require('../../constants');
+
 // Prepare a request/reponse to be logged to the backend.
 // Generally respects the "Zapier" request and resp object format.
 const prepareRequestLog = (req, resp) => {
@@ -45,6 +47,18 @@ const prepareRequestLog = (req, resp) => {
   if (req.url && req.url.indexOf('?') !== -1) {
     data.request_url = req.url.split('?')[0];
     data.request_params = req.url.split('?').slice(1).join('?');
+  }
+
+  if (
+    !req.raw &&
+    typeof resp.content === 'string' &&
+    PARSED_JSON_CONTENT in resp &&
+    resp[PARSED_JSON_CONTENT] === resp.content
+  ) {
+    Object.defineProperties(data, {
+      [PARSED_JSON_CONTENT]: { value: resp.content, enumerable: false },
+      [PARSED_JSON_DATA]: { value: resp[PARSED_JSON_DATA], enumerable: false },
+    });
   }
 
   return {

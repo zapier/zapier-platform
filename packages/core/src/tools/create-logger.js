@@ -12,6 +12,8 @@ const { simpleTruncate, recurseReplace, truncateData } = require('./data');
 const {
   DEFAULT_LOGGING_HTTP_API_KEY,
   DEFAULT_LOGGING_HTTP_ENDPOINT,
+  PARSED_JSON_CONTENT,
+  PARSED_JSON_DATA,
   SAFE_LOG_KEYS,
 } = require('../constants');
 const { unheader } = require('./http');
@@ -101,24 +103,28 @@ const toStdout = (event, msg, data) => {
   }
 };
 
+const findSecretsInParsed = (parsedRespContent, isGettingNewSecret) => {
+  const val = parsedRespContent || {};
+  if (isGettingNewSecret && typeof val === 'string') {
+    // Likely the response content itself is a secret
+    return [val];
+  }
+  return findSensitiveValues(val);
+};
+
 // try to parse json; if successful, find secrets in it
 const attemptFindSecretsInStr = (s, isGettingNewSecret) => {
   let parsedRespContent;
   try {
-    parsedRespContent = JSON.parse(s) || {};
+    parsedRespContent = JSON.parse(s);
   } catch {
     return [];
   }
 
-  if (isGettingNewSecret && typeof parsedRespContent === 'string') {
-    // Likely the response content itself is a secret
-    return [parsedRespContent];
-  }
-
-  return findSensitiveValues(parsedRespContent);
+  return findSecretsInParsed(parsedRespContent, isGettingNewSecret);
 };
 
-const buildSensitiveValues = (event, data) => {
+const buildSensitiveValues = (event, data, preParsedResponse) => {
   const bundle = event.bundle || {};
   const authData = bundle.authData || {};
   const inputData = bundle.inputData || {};
@@ -143,7 +149,17 @@ const buildSensitiveValues = (event, data) => {
 
   for (const prop of ['response_content', 'request_data']) {
     if (data[prop]) {
-      result.push(...attemptFindSecretsInStr(data[prop], isGettingNewSecret));
+      if (
+        prop === 'response_content' &&
+        preParsedResponse &&
+        preParsedResponse.raw === data[prop]
+      ) {
+        result.push(
+          ...findSecretsInParsed(preParsedResponse.parsed, isGettingNewSecret),
+        );
+      } else {
+        result.push(...attemptFindSecretsInStr(data[prop], isGettingNewSecret));
+      }
     }
   }
   if (data.request_params) {
@@ -277,13 +293,21 @@ class LogStreamFactory {
 }
 
 const sendLog = async (logStreamFactory, options, event, message, data) => {
+  const preParsedResponse =
+    data && PARSED_JSON_CONTENT in data
+      ? {
+          raw: data[PARSED_JSON_CONTENT],
+          parsed: data[PARSED_JSON_DATA],
+        }
+      : null;
+
   data = _.extend({}, data || {}, event.logExtra || {});
   data.log_type = data.log_type || 'console';
 
   data.request_headers = unheader(data.request_headers);
   data.response_headers = unheader(data.response_headers);
 
-  const sensitiveValues = buildSensitiveValues(event, data);
+  const sensitiveValues = buildSensitiveValues(event, data, preParsedResponse);
 
   // data.input and data.output have the ability to grow unbounded; the following caps the size to a reasonable amount
   if (data.log_type === 'bundle') {

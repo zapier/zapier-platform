@@ -7,6 +7,7 @@ const { scrub, findSensitiveValues } = require('@zapier/secret-scrubber');
 
 const { replaceHeaders } = require('./middleware-utils');
 const { FORM_TYPE } = require('../../tools/http');
+const { PARSED_JSON_CONTENT, PARSED_JSON_DATA } = require('../../constants');
 const errors = require('../../errors');
 const {
   findSensitiveValuesFromAuthData,
@@ -86,8 +87,40 @@ const prepareContentResponse = async (resp, request, bundle) => {
     if (outResp.headers.get('content-type') === FORM_TYPE) {
       outResp.data = querystring.parse(content);
     } else {
-      outResp.data = JSON.parse(content);
-      outResp.json = JSON.parse(content); // DEPRECATED (not using reference to isolate)
+      const parsed = JSON.parse(content);
+      outResp.data = parsed;
+
+      // Preserve non-enumerable reference to the parsed payload for internal
+      // consumers (such as log secret discovery) so they avoid re-parsing.
+      Object.defineProperties(outResp, {
+        [PARSED_JSON_CONTENT]: { value: content, enumerable: false },
+        [PARSED_JSON_DATA]: { value: parsed, enumerable: false },
+      });
+
+      // DEPRECATED: keep `json` isolated from mutations to `data`, but parse
+      // lazily on first access so callers using `data` do not pay for a second
+      // JSON.parse and object tree.
+      let hasJson = false;
+      let jsonVal;
+      Object.defineProperty(outResp, 'json', {
+        enumerable: true,
+        configurable: true,
+        get() {
+          if (!hasJson) {
+            hasJson = true;
+            try {
+              jsonVal = JSON.parse(content);
+            } catch (_e) {
+              jsonVal = undefined;
+            }
+          }
+          return jsonVal;
+        },
+        set(val) {
+          hasJson = true;
+          jsonVal = val;
+        },
+      });
     }
   } catch (_e) {}
 
