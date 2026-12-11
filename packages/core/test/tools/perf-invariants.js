@@ -5,6 +5,7 @@ const http = require('http');
 
 const prepareResponse = require('../../src/http-middlewares/after/prepare-response');
 const { prepareRequestLog } = require('../../src/http-middlewares/after/log-response');
+const createHttpPatch = require('../../src/tools/create-http-patch');
 const createLogger = require('../../src/tools/create-logger');
 const { PARSED_JSON_CONTENT, PARSED_JSON_DATA } = require('../../src/constants');
 
@@ -153,7 +154,7 @@ describe('performance invariants', () => {
   });
 
   describe('createHttpPatch non-allowlisted response streaming', () => {
-    it('should log <unsupported format> for binary responses without corrupting body stream', async () => {
+    it('should log <unsupported format> without wrapping response.emit or buffering binary chunks', async () => {
       const payload = Buffer.alloc(64 * 1024, 0x5a);
       const srv = http.createServer((req, res) => {
         res.writeHead(200, { 'content-type': 'application/octet-stream' });
@@ -162,20 +163,34 @@ describe('performance invariants', () => {
       await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
       const { port } = srv.address();
 
+      const logged = [];
+      const logger = (msg, data) => logged.push({ msg, data });
+      const target = { request: http.request.bind(http) };
+      createHttpPatch({})(target, logger);
+
       try {
+        let sawUnwrappedEmit = false;
         const received = await new Promise((resolve, reject) => {
-          http
-            .get(`http://127.0.0.1:${port}/bin`, (res) => {
+          const req = target.request(
+            `http://127.0.0.1:${port}/bin`,
+            (res) => {
+              sawUnwrappedEmit =
+                res.emit === http.IncomingMessage.prototype.emit;
               let bytes = 0;
               res.on('data', (c) => {
                 bytes += c.length;
               });
               res.on('end', () => resolve(bytes));
               res.on('error', reject);
-            })
-            .on('error', reject);
+            },
+          );
+          req.on('error', reject);
+          req.end();
         });
         received.should.eql(payload.length);
+        sawUnwrappedEmit.should.eql(true);
+        logged.length.should.eql(1);
+        logged[0].data.response_content.should.eql('<unsupported format>');
       } finally {
         srv.close();
       }
