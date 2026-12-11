@@ -102,6 +102,9 @@ const mayMoveCreatesToResourcesInExtension = (base, extension) => {
   return extension;
 };
 
+let cachedOverrideHash = null;
+let cachedOverride = null;
+
 const getAppRawOverride = async (rpc, appRawOverride) => {
   let appRawExtension;
   if (Array.isArray(appRawOverride) && appRawOverride.length > 1) {
@@ -131,23 +134,34 @@ const getAppRawOverride = async (rpc, appRawOverride) => {
   const overridePath = path.join(tmpdir, 'cli-override.json');
   const hashPath = path.join(tmpdir, 'cli-hash.txt');
 
-  // Check if it's "cached", to prevent unnecessary RPC calls
+  // Fast path: reuse parsed override in memory while /tmp cache is intact
+  if (
+    cachedOverride !== null &&
+    cachedOverrideHash === appRawOverride &&
+    fs.existsSync(hashPath)
+  ) {
+    return extendAppRaw(cachedOverride, appRawExtension);
+  }
+
+  // Check if it's "cached" on disk, to prevent unnecessary RPC calls
   if (
     fs.existsSync(hashPath) &&
     fs.existsSync(overridePath) &&
     fs.readFileSync(hashPath).toString() === appRawOverride
   ) {
-    appRawOverride = JSON.parse(fs.readFileSync(overridePath).toString());
-    appRawOverride = extendAppRaw(appRawOverride, appRawExtension);
-    return appRawOverride;
+    const parsedOverride = JSON.parse(fs.readFileSync(overridePath).toString());
+    cachedOverrideHash = appRawOverride;
+    cachedOverride = parsedOverride;
+    return extendAppRaw(parsedOverride, appRawExtension);
   }
 
   const fetchedOverride = await rpc('get_definition_override');
 
   // store or "cache" override
-
   fs.writeFileSync(hashPath, appRawOverride);
   fs.writeFileSync(overridePath, JSON.stringify(fetchedOverride));
+  cachedOverrideHash = appRawOverride;
+  cachedOverride = fetchedOverride;
 
   return extendAppRaw(fetchedOverride, appRawExtension);
 };
@@ -253,7 +267,8 @@ const createLambdaHandler = (appRawOrPath) => {
 
         try {
           const appRaw = await loadApp(event, rpc, appRawOrPath);
-          const app = createApp(appRaw);
+          const compiledApp = schemaTools.prepareApp(appRaw);
+          const app = createApp.fromPrepared(compiledApp);
 
           // The app's code has loaded and none of it has run yet.
           lockBuiltins();
@@ -271,10 +286,6 @@ const createLambdaHandler = (appRawOrPath) => {
               global.fetch = wrapFetchWithLogger(global.fetch, logger);
             }
           }
-
-          // TODO: Avoid calling prepareApp(appRaw) repeatedly here as createApp()
-          // already calls prepareApp() but just doesn't return it.
-          const compiledApp = schemaTools.prepareApp(appRaw);
 
           const input = createInput(compiledApp, event, logger, logBuffer, rpc);
           const output = await app(input);

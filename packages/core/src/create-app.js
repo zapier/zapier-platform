@@ -18,14 +18,9 @@ const waitForPromises = require('./app-middlewares/after/wait-for-promises');
 const createCommandHandler = require('./create-command-handler');
 
 /*
-   Create a z-app from an app definition.
-
-   Applies standard middlewares that we want on every z-app, but
-   caller can supply custom before and after middlewares.
+   Create a z-app from an already-prepared (compiled and frozen) app definition.
 */
-const createApp = (appRaw) => {
-  const frozenCompiledApp = schemaTools.prepareApp(appRaw);
-
+const createAppFromPrepared = (frozenCompiledApp) => {
   // standard before middlewares
   const befores = [
     fetchStashedBundle,
@@ -46,5 +41,17 @@ const createApp = (appRaw) => {
   const app = createCommandHandler(frozenCompiledApp);
   return applyMiddleware(befores, afters, app);
 };
+
+/*
+   Create a z-app from an app definition.
+
+   Applies standard middlewares that we want on every z-app, but
+   caller can supply custom before and after middlewares.
+*/
+const createApp = (appRaw) => {
+  return createAppFromPrepared(schemaTools.prepareApp(appRaw));
+};
+
+createApp.fromPrepared = createAppFromPrepared;
 
 module.exports = createApp;

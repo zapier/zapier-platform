@@ -119,8 +119,7 @@ const compileApp = (appRaw) => {
         '  - Export the full app object from the entry: module.exports = { ... } in CommonJS, or export default in ESM',
     );
   }
-  appRaw = dataTools.deepCopy(appRaw);
-  appRaw = schemaTools.findSourceRequireFunctions(appRaw);
+  appRaw = schemaTools.cloneAndFindSourceRequireFunctions(appRaw);
   const extras = convertResourceDos(appRaw);
 
   const actions = [
