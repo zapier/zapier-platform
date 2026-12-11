@@ -11,6 +11,9 @@ const largeResponseCachePointer = async (output) => {
   }
 
   const autostashLimit = output.input._zapier.event.autostashPayloadOutputLimit;
+  if (!autostashLimit) {
+    return output;
+  }
 
   const payload = JSON.stringify(response.results);
   const size = payload.length;

@@ -129,6 +129,29 @@ const throwForCurlies = (value, path) => {
   }
 };
 
+const hasCurlies = (value) => {
+  if (typeof value === 'string') {
+    return value.includes('{{');
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (hasCurlies(value[i])) {
+        return true;
+      }
+    }
+    return false;
+  }
+  if (_.isPlainObject(value)) {
+    const vals = Object.values(value);
+    for (let i = 0; i < vals.length; i++) {
+      if (hasCurlies(vals[i])) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
 const prepareRequest = function (req) {
   const input = req.input || {};
 
@@ -155,17 +178,38 @@ const prepareRequest = function (req) {
   req = sugarBody(req);
 
   if (req[REPLACE_CURLIES] || req.merge) {
-    const bank = createBundleBank(
-      input?._zapier?.event || {},
-      req.serializeValueForCurlies,
-    );
-
     const requestReplaceable = {
       url: req.url,
       headers: req.headers,
       params: req.params,
       body: req.body,
     };
+
+    const requestTemplate = req.merge
+      ? input._zapier?.app?.requestTemplate || {}
+      : null;
+    const templateReplaceable = requestTemplate
+      ? {
+          url: requestTemplate.url,
+          headers: requestTemplate.headers,
+          params: requestTemplate.params,
+          body: requestTemplate.body,
+        }
+      : null;
+    const templateHasCurlies =
+      Boolean(templateReplaceable) && hasCurlies(templateReplaceable);
+    const needsBank =
+      Boolean(req[REPLACE_CURLIES]) ||
+      templateHasCurlies ||
+      typeof req.serializeValueForCurlies === 'function';
+
+    const bank = needsBank
+      ? createBundleBank(
+          input?._zapier?.event || {},
+          req.serializeValueForCurlies,
+        )
+      : null;
+
     if (req[REPLACE_CURLIES]) {
       // replace {{curlies}} in the request
       req = {
@@ -178,16 +222,11 @@ const prepareRequest = function (req) {
     }
 
     if (req.merge) {
-      // Always replace {{curlies}} in reqeustTemplate regardless of
+      // Always replace {{curlies}} in requestTemplate regardless of
       // req[REPLACE_CURLIES]
-      const requestTemplate = input._zapier?.app?.requestTemplate || {};
-      const templateReplaceable = {
-        url: requestTemplate.url,
-        headers: requestTemplate.headers,
-        params: requestTemplate.params,
-        body: requestTemplate.body,
-      };
-      const renderedTemplate = recurseReplaceBank(templateReplaceable, bank);
+      const renderedTemplate = templateHasCurlies
+        ? recurseReplaceBank(templateReplaceable, bank)
+        : templateReplaceable;
 
       // Apply app.requestTemplate to request
       req = requestMerge(renderedTemplate, req);

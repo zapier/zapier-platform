@@ -12,6 +12,8 @@ const { simpleTruncate, recurseReplace, truncateData } = require('./data');
 const {
   DEFAULT_LOGGING_HTTP_API_KEY,
   DEFAULT_LOGGING_HTTP_ENDPOINT,
+  PARSED_JSON_CONTENT,
+  PARSED_JSON_DATA,
   SAFE_LOG_KEYS,
 } = require('../constants');
 const { unheader } = require('./http');
@@ -101,24 +103,83 @@ const toStdout = (event, msg, data) => {
   }
 };
 
+const findSecretsInParsed = (parsedRespContent, isGettingNewSecret) => {
+  const val = parsedRespContent || {};
+  if (isGettingNewSecret && typeof val === 'string') {
+    // Likely the response content itself is a secret
+    return [val];
+  }
+  return findSensitiveValues(val);
+};
+
 // try to parse json; if successful, find secrets in it
 const attemptFindSecretsInStr = (s, isGettingNewSecret) => {
   let parsedRespContent;
   try {
-    parsedRespContent = JSON.parse(s) || {};
+    parsedRespContent = JSON.parse(s);
   } catch {
     return [];
   }
 
-  if (isGettingNewSecret && typeof parsedRespContent === 'string') {
-    // Likely the response content itself is a secret
-    return [parsedRespContent];
-  }
-
-  return findSensitiveValues(parsedRespContent);
+  return findSecretsInParsed(parsedRespContent, isGettingNewSecret);
 };
 
-const buildSensitiveValues = (event, data) => {
+const snapshotEnv = () => {
+  const keys = Object.keys(process.env);
+  let out = '';
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    out += k + '\0' + process.env[k] + '\x01';
+  }
+  return out;
+};
+
+const safeSnapshotObj = (obj) => {
+  try {
+    return JSON.stringify(obj);
+  } catch {
+    return null;
+  }
+};
+
+const getStaticSensitiveValues = (staticCache, authData, inputData) => {
+  if (staticCache) {
+    const authSnap = safeSnapshotObj(authData);
+    const inputSnap = safeSnapshotObj(inputData);
+    const envSnap = snapshotEnv();
+    if (
+      authSnap !== null &&
+      inputSnap !== null &&
+      staticCache.values !== null &&
+      staticCache.authSnap === authSnap &&
+      staticCache.inputSnap === inputSnap &&
+      staticCache.envSnap === envSnap
+    ) {
+      return staticCache.values;
+    }
+
+    const values = [
+      ...findSensitiveValuesFromAuthData(authData),
+      ...findSensitiveValuesFromAuthData(inputData),
+      ...findSensitiveValues(process.env),
+    ];
+    if (authSnap !== null && inputSnap !== null) {
+      staticCache.authSnap = authSnap;
+      staticCache.inputSnap = inputSnap;
+      staticCache.envSnap = envSnap;
+      staticCache.values = values;
+    }
+    return values;
+  }
+
+  return [
+    ...findSensitiveValuesFromAuthData(authData),
+    ...findSensitiveValuesFromAuthData(inputData),
+    ...findSensitiveValues(process.env),
+  ];
+};
+
+const buildSensitiveValues = (event, data, preParsedResponse, staticCache) => {
   const bundle = event.bundle || {};
   const authData = bundle.authData || {};
   const inputData = bundle.inputData || {};
@@ -126,9 +187,7 @@ const buildSensitiveValues = (event, data) => {
   // Credentials can arrive in inputData (e.g. during authentication methods,
   // before authData exists), so treat inputData like authData.
   const result = [
-    ...findSensitiveValuesFromAuthData(authData),
-    ...findSensitiveValuesFromAuthData(inputData),
-    ...findSensitiveValues(process.env),
+    ...getStaticSensitiveValues(staticCache, authData, inputData),
     ...findSensitiveValues(data),
   ];
 
@@ -143,7 +202,17 @@ const buildSensitiveValues = (event, data) => {
 
   for (const prop of ['response_content', 'request_data']) {
     if (data[prop]) {
-      result.push(...attemptFindSecretsInStr(data[prop], isGettingNewSecret));
+      if (
+        prop === 'response_content' &&
+        preParsedResponse &&
+        preParsedResponse.raw === data[prop]
+      ) {
+        result.push(
+          ...findSecretsInParsed(preParsedResponse.parsed, isGettingNewSecret),
+        );
+      } else {
+        result.push(...attemptFindSecretsInStr(data[prop], isGettingNewSecret));
+      }
     }
   }
   if (data.request_params) {
@@ -276,14 +345,34 @@ class LogStreamFactory {
   }
 }
 
-const sendLog = async (logStreamFactory, options, event, message, data) => {
+const sendLog = async (
+  logStreamFactory,
+  staticCache,
+  options,
+  event,
+  message,
+  data,
+) => {
+  const preParsedResponse =
+    data && PARSED_JSON_CONTENT in data
+      ? {
+          raw: data[PARSED_JSON_CONTENT],
+          parsed: data[PARSED_JSON_DATA],
+        }
+      : null;
+
   data = _.extend({}, data || {}, event.logExtra || {});
   data.log_type = data.log_type || 'console';
 
   data.request_headers = unheader(data.request_headers);
   data.response_headers = unheader(data.response_headers);
 
-  const sensitiveValues = buildSensitiveValues(event, data);
+  const sensitiveValues = buildSensitiveValues(
+    event,
+    data,
+    preParsedResponse,
+    staticCache,
+  );
 
   // data.input and data.output have the ability to grow unbounded; the following caps the size to a reasonable amount
   if (data.log_type === 'bundle') {
@@ -385,7 +474,19 @@ const createLogger = (event, options) => {
   });
 
   const logStreamFactory = new LogStreamFactory();
-  const logger = sendLog.bind(undefined, logStreamFactory, options, event);
+  const staticCache = {
+    authSnap: null,
+    inputSnap: null,
+    envSnap: null,
+    values: null,
+  };
+  const logger = sendLog.bind(
+    undefined,
+    logStreamFactory,
+    staticCache,
+    options,
+    event,
+  );
 
   logger.end = async (timeoutToAbort = DEFAULT_LOGGER_TIMEOUT) => {
     return logStreamFactory.end(timeoutToAbort);

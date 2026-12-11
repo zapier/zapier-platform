@@ -1,7 +1,6 @@
 'use strict';
 
 const path = require('path');
-const dotenv = require('dotenv');
 
 const { getOwn } = require('./data');
 const ensurePath = require('./ensure-path');
@@ -43,6 +42,7 @@ const localFilepath = (filename) => {
 };
 
 const injectEnvironmentFile = (filename) => {
+  const dotenv = require('dotenv');
   if (filename) {
     filename = localFilepath(filename);
   }

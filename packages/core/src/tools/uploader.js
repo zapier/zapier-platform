@@ -1,8 +1,5 @@
 const path = require('path');
 
-const FormData = require('form-data');
-const contentDisposition = require('content-disposition');
-
 const request = require('./request-client-internal');
 const LENGTH_ERR_MESSAGE =
   'We could not calculate the length of your file - please ' +
@@ -17,6 +14,8 @@ const uploader = async (
 ) => {
   filename = path.basename(filename).replace('"', '');
 
+  const contentDisposition = require('content-disposition');
+  const FormData = require('form-data');
   const fields = {
     ...signedPostData.fields,
     'Content-Disposition': contentDisposition(filename),

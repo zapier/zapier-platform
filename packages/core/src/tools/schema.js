@@ -5,7 +5,6 @@ const _ = require('lodash');
 const cleaner = require('./cleaner');
 const dataTools = require('./data');
 const schemaTools = require('./schema-tools');
-const zapierSchema = require('zapier-platform-schema');
 
 const isVisible = (action) => !_.get(action, ['display', 'hidden']);
 
@@ -120,8 +119,7 @@ const compileApp = (appRaw) => {
         '  - Export the full app object from the entry: module.exports = { ... } in CommonJS, or export default in ESM',
     );
   }
-  appRaw = dataTools.deepCopy(appRaw);
-  appRaw = schemaTools.findSourceRequireFunctions(appRaw);
+  appRaw = schemaTools.cloneAndFindSourceRequireFunctions(appRaw);
   const extras = convertResourceDos(appRaw);
 
   const actions = [
@@ -205,6 +203,7 @@ const serializeApp = (compiledApp) => {
 };
 
 const validateApp = (compiledApp) => {
+  const zapierSchema = require('zapier-platform-schema');
   const cleanedApp = cleaner.recurseCleanFuncs(compiledApp);
   const results = zapierSchema.validateAppDefinition(cleanedApp);
   return dataTools.jsonCopy(results.errors);

@@ -97,6 +97,11 @@ const createHttpPatch = (event) => {
         };
 
         const logResponse = () => {
+          if (!shouldIncludeResponseData) {
+            sendToLogger('');
+            return;
+          }
+
           // Decode gzip if needed
           if (response.headers['content-encoding'] === 'gzip') {
             const buffer = Buffer.concat(chunks);
@@ -115,14 +120,16 @@ const createHttpPatch = (event) => {
           }
         };
 
-        const originalEmit = response.emit;
+        if (shouldIncludeResponseData) {
+          const originalEmit = response.emit;
 
-        response.emit = function (event, ...args) {
-          if (event === 'data') {
-            chunks.push(args[0]);
-          }
-          return originalEmit.apply(this, [event, ...args]);
-        };
+          response.emit = function (event, ...args) {
+            if (event === 'data') {
+              chunks.push(args[0]);
+            }
+            return originalEmit.apply(this, [event, ...args]);
+          };
+        }
         response.on('end', logResponse);
         response.on('error', logResponse);
 
