@@ -1,7 +1,6 @@
 'use strict';
 
 const _ = require('lodash');
-const { defaults, pick, pipe } = require('lodash/fp');
 
 const {
   flattenPaths,
@@ -137,10 +136,14 @@ const recurseReplaceBank = (obj, bank = {}) => {
   return recurseReplace(obj, replacer);
 };
 
-const finalizeBundle = pipe(
-  pick(Object.keys(DEFAULT_BUNDLE)),
-  defaults(DEFAULT_BUNDLE),
-);
+const finalizeBundle = (bundle) => {
+  const result = {};
+  for (const key of Object.keys(DEFAULT_BUNDLE)) {
+    const val = bundle != null ? bundle[key] : undefined;
+    result[key] = val !== undefined ? val : DEFAULT_BUNDLE[key];
+  }
+  return result;
+};
 
 // Takes a raw app and bundle and composes a bank of {{key}}->val
 const createBundleBank = (event = {}, serializeFunc = (x) => x) => {
