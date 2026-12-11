@@ -3,7 +3,6 @@
 const path = require('path');
 
 const _ = require('lodash');
-const semver = require('semver');
 
 const { getOwn } = require('./data');
 
@@ -60,7 +59,7 @@ const createLegacyScriptingRunner = (z, input) => {
     }
   }
 
-  if (version === 'dev' || semver.gte(version, '3.0.0')) {
+  if (version === 'dev' || require('semver').gte(version, '3.0.0')) {
     return LegacyScriptingRunner(source, z, input);
   }
   return LegacyScriptingRunner(source, z, app);

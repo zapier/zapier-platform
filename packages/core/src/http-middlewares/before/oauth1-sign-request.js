@@ -5,7 +5,6 @@ const urllib = require('url');
 const querystring = require('querystring');
 
 const _ = require('lodash');
-const oauth = require('oauth-sign');
 
 const { getContentType, FORM_TYPE } = require('../../tools/http');
 
@@ -65,6 +64,7 @@ const collectParamsForBaseString = (req, authParams) => {
 };
 
 const buildAuthorizationHeader = (params) => {
+  const oauth = require('oauth-sign');
   const paramList = _.map(
     params,
     (v, k) => `${oauth.rfc3986(k)}="${oauth.rfc3986(v)}"`,
@@ -77,6 +77,7 @@ const oauth1SignRequest = (req) => {
     const signMethod = req.auth.oauth_signature_method || 'HMAC-SHA1';
     const authParams = collectAuthParams(req);
     const paramsForBaseString = collectParamsForBaseString(req, authParams);
+    const oauth = require('oauth-sign');
     authParams.oauth_signature = oauth.sign(
       signMethod,
       req.method,

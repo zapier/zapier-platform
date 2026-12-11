@@ -5,7 +5,6 @@ const _ = require('lodash');
 const cleaner = require('./cleaner');
 const dataTools = require('./data');
 const schemaTools = require('./schema-tools');
-const zapierSchema = require('zapier-platform-schema');
 
 const isVisible = (action) => !_.get(action, ['display', 'hidden']);
 
@@ -205,6 +204,7 @@ const serializeApp = (compiledApp) => {
 };
 
 const validateApp = (compiledApp) => {
+  const zapierSchema = require('zapier-platform-schema');
   const cleanedApp = cleaner.recurseCleanFuncs(compiledApp);
   const results = zapierSchema.validateAppDefinition(cleanedApp);
   return dataTools.jsonCopy(results.errors);

@@ -8,9 +8,6 @@ const { promisify } = require('util');
 const { randomBytes } = require('crypto');
 
 const _ = require('lodash');
-const contentDisposition = require('content-disposition');
-
-const mime = require('mime-types');
 
 const {
   ENCODED_FILENAME_MAX_LENGTH,
@@ -37,7 +34,7 @@ const filenameFromHeader = (response) => {
   let filename;
   if (cd) {
     try {
-      filename = contentDisposition.parse(cd).parameters.filename;
+      filename = require('content-disposition').parse(cd).parameters.filename;
     } catch (error) {
       return null;
     }
@@ -94,7 +91,7 @@ const resolveResponseToStream = async (response) => {
 
   const contentType = response.headers.get('content-type');
   if (contentType && !path.extname(filename)) {
-    const ext = mime.extension(contentType);
+    const ext = require('mime-types').extension(contentType);
     if (ext && ext !== 'bin') {
       filename += '.' + ext;
     }
@@ -125,7 +122,7 @@ const resolveStreamWithMeta = async (stream) => {
     return {
       streamOrData: stream,
       length: fs.statSync(stream.path).size,
-      contentType: mime.lookup(filename) || DEFAULT_CONTENT_TYPE,
+      contentType: require('mime-types').lookup(filename) || DEFAULT_CONTENT_TYPE,
       filename,
     };
   }
