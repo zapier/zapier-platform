@@ -90,13 +90,9 @@ describe('testAuth', () => {
   };
 
   beforeEach(async () => {
-    nock('https://api.github.com')
-      .get('/user')
-      .reply(200, {
-        json: {
-          login: 'myLogin',
-        },
-      });
+    nock('https://api.github.com').get('/user').reply(200, {
+      login: 'myLogin',
+    });
   });
 
   afterEach(() => {
@@ -105,6 +101,6 @@ describe('testAuth', () => {
 
   it('returns the expected info', async () => {
     const result = await appTester(App.authentication.test, bundle);
-    expect(result.data.json.login).toBe('myLogin');
+    expect(result.login).toBe('myLogin');
   });
 });

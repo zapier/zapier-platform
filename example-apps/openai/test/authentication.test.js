@@ -29,14 +29,13 @@ describe('custom auth', () => {
       request: mockRequest,
     };
 
-    const response = await App.authentication.test(z, bundle);
+    const result = await App.authentication.test(z, bundle);
 
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(mockRequest).toHaveBeenCalledWith({
       url: expect.stringContaining('/me'),
     });
-    expect(response.status).toBe(200);
-    expect(response.data).toHaveProperty('email', 'test@example.com');
+    expect(result).toHaveProperty('email', 'test@example.com');
   });
 
   it('fails on bad auth', async () => {

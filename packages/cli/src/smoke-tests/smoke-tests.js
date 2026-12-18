@@ -355,8 +355,8 @@ describe('smoke tests - setup will take some time', function () {
           command: ['invoke', 'auth', 'test', '--non-interactive'],
           verify: (output, appDir) => {
             const testResult = JSON.parse(output);
-            testResult.json.username.should.eql('Bret');
-            testResult.json.email.should.eql('Sincere@april.biz');
+            testResult.username.should.eql('Bret');
+            testResult.email.should.eql('Sincere@april.biz');
           },
         },
         {
