@@ -2,6 +2,23 @@
 
 const constants = require('../constants');
 
+const KILL_MAX_LIMIT_RATIO = 0.85;
+const BYTES_PER_MIB = 1024 * 1024;
+
+const computeKillMaxLimit = (memorySizeEnv) => {
+  const memMb = Number(memorySizeEnv);
+  if (Number.isFinite(memMb) && memMb > 0) {
+    return Math.floor(memMb * BYTES_PER_MIB * KILL_MAX_LIMIT_RATIO);
+  }
+  return constants.KILL_MAX_LIMIT;
+};
+
+// Capture Lambda's allocated memory at module load so per-invocation event
+// environment variables cannot alter the recycle threshold.
+const killMaxLimit = computeKillMaxLimit(
+  process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE,
+);
+
 const zid = Math.round(Math.random() * Math.pow(10, 15)).toString(16);
 let zrun = 0;
 
@@ -29,10 +46,7 @@ const checkMemory = (event) => {
     console.log('ZID:', zid, 'pid', 'ZRUN:', zrun, 'RSSMEM:', memUsage);
   }
 
-  if (
-    zrun > constants.KILL_MIN_LIMIT &&
-    memUsage.rss > constants.KILL_MAX_LIMIT
-  ) {
+  if (zrun > constants.KILL_MIN_LIMIT && memUsage.rss > killMaxLimit) {
     // should throw "Process exited before completing request"
     // and a @retry in our stack will attempt again - and this
     // process will get restarted
@@ -42,5 +56,7 @@ const checkMemory = (event) => {
     process.exit(1);
   }
 };
+
+checkMemory.computeKillMaxLimit = computeKillMaxLimit;
 
 module.exports = checkMemory;
