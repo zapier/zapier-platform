@@ -29,9 +29,8 @@ describe('session auth app', () => {
       },
     };
 
-    const response = await appTester(App.authentication.test, bundle);
+    const result = await appTester(App.authentication.test, bundle);
 
-    expect(response.status).toBe(200);
-    expect(response.request.headers['X-API-Key']).toBe('secret');
+    expect(result.username).toBe('Bret');
   });
 });

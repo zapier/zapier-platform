@@ -13,8 +13,8 @@ describe('custom auth', () => {
       },
     };
 
-    const response = await appTester(App.authentication.test, bundle);
-    expect(response.data).toHaveProperty('username');
+    const result = await appTester(App.authentication.test, bundle);
+    expect(result).toHaveProperty('username');
   });
 
   it('fails on bad auth', async () => {

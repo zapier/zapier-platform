@@ -41,12 +41,11 @@ const includeBearerToken = (request, z, bundle) => {
 
 // You want to make a request to an endpoint that is either specifically designed
 // to test auth, or one that every user will have access to. eg: `/me`.
-// By returning the entire request object, you have access to the request and
-// response data for testing purposes. Your connection label can access any data
-// from the returned response using the `json.` prefix. eg: `{{json.username}}`.
+// Return the parsed response body. Your connection label can then use any field
+// from it directly. eg: `{{login}}`.
 const test = async (z, bundle) => {
   const response = await z.request({ url: 'https://api.github.com/user' });
-  return response;
+  return response.data;
 };
 
 module.exports = {
@@ -76,13 +75,12 @@ module.exports = {
     // the first time.
     test,
 
-    // This template string can access all the data returned from the auth test. If
-    // you return the test object, you'll access the returned data with a label like
-    // `{{json.X}}`. If you return `response.data` from your test, then your label can
-    // be `{{X}}`. This can also be a function that returns a label. That function has
+    // This template string can access all the data returned from the auth test. The
+    // test returns `response.data`, so your label can use a field directly, like
+    // `{{X}}`. This can also be a function that returns a label. That function has
     // the standard args `(z, bundle)` and data returned from the test can be accessed
     // in `bundle.inputData.X`.
-    connectionLabel: '{{json.login}}',
+    connectionLabel: '{{login}}',
   },
   befores: [includeBearerToken],
   afters: [],

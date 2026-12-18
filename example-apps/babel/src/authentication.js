@@ -5,7 +5,7 @@ const test = async (z /*, bundle */) => {
   const response = await z.request({
     url: 'https://auth-json-server.zapier-staging.com/me',
   });
-  return response;
+  return response.data;
 };
 
 const Authentication = {

@@ -111,8 +111,7 @@ describe('oauth2 app', () => {
       },
     };
 
-    const response = await appTester(App.authentication.test, bundle);
-    expect(response.data).toHaveProperty('username');
-    expect(response.data.username).toBe('Bret');
+    const result = await appTester(App.authentication.test, bundle);
+    expect(result.username).toBe('Bret');
   });
 });

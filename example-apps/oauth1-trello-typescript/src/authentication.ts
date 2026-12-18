@@ -39,11 +39,14 @@ const getAccessToken = async (z: ZObject, bundle: Bundle) => {
 
 // You want to make a request to an endpoint that is either specifically designed
 // to test auth, or one that every user will have access to. eg: `/me`.
-// By returning the entire request object, you have access to the request and
-// response data for testing purposes. Your connection label can access any data
-// from the returned response using the `json.` prefix. eg: `{{json.username}}`.
-const test = (z: ZObject, bundle: Bundle) =>
-  z.request({ url: 'https://api.trello.com/1/members/me/' });
+// Return the parsed response body. Your connection label can then use any field
+// from it directly. eg: `{{username}}`.
+const test = async (z: ZObject, bundle: Bundle) => {
+  const response = await z.request({
+    url: 'https://api.trello.com/1/members/me/',
+  });
+  return response.data;
+};
 
 export default {
   // OAuth1 is an older form of OAuth
@@ -72,10 +75,9 @@ export default {
   // the first time.
   test,
 
-  // This template string can access all the data returned from the auth test. If
-  // you return the test object, you'll access the returned data with a label like
-  // `{{json.X}}`. If you return `response.data` from your test, then your label can
-  // be `{{X}}`. This can also be a function that returns a label. That function has
+  // This template string can access all the data returned from the auth test. The
+  // test returns `response.data`, so your label can use a field directly, like
+  // `{{X}}`. This can also be a function that returns a label. That function has
   // the standard args `(z: ZObject, bundle: Bundle)` and data returned from the
   // test can be accessed in `bundle.inputData.X`.
   connectionLabel: '{{username}}',

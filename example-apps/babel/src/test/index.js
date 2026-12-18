@@ -1,5 +1,5 @@
 /* globals describe, it */
-import should from 'should';
+import 'should';
 
 import zapier from 'zapier-platform-core';
 
@@ -15,9 +15,8 @@ describe('My Test', () => {
       },
     };
 
-    const response = await appTester(App.authentication.test, bundle);
-    should(response.status).eql(200);
-    response.request.headers.Authorization.should.eql('Basic dXNlcjpzZWNyZXQ=');
+    const result = await appTester(App.authentication.test, bundle);
+    result.username.should.eql('Bret');
   });
 
   it('should test the auth fails', () => {

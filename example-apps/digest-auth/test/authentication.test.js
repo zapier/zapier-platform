@@ -15,11 +15,10 @@ describe('digest auth', () => {
       },
     };
 
-    const response = await appTester(App.authentication.test, bundle);
+    const result = await appTester(App.authentication.test, bundle);
 
-    expect(response.status).toBe(200);
-    expect(response.data.authorized).toBe(true);
-    expect(response.data.user).toBe('myuser');
+    expect(result.authorized).toBe(true);
+    expect(result.user).toBe('myuser');
   });
 
   it('fails on bad auth', async () => {

@@ -7,7 +7,6 @@ const {
   block,
   comment,
   exportStatement,
-  fatArrowReturnFunctionDeclaration,
   file,
   fileTS,
   functionDeclaration,
@@ -51,7 +50,7 @@ const authFileExport = (
   authDescription,
   {
     extraConfigProps = [],
-    connectionLabel = strLiteral('{{json.username}}'),
+    connectionLabel = strLiteral('{{username}}'),
     test = objProperty('test'),
     authFields = [],
   } = {},
@@ -69,7 +68,7 @@ const authFileExport = (
     ),
     test,
     comment(
-      `This template string can access all the data returned from the auth test. If you return the test object, you'll access the returned data with a label like \`{{json.X}}\`. If you return \`response.data\` from your test, then your label can be \`{{X}}\`. This can also be a function that returns a label. That function has the standard args \`(${standardArgs(
+      `This template string can access all the data returned from the auth test. The test returns \`response.data\`, so your label can use a field directly, like \`{{X}}\`. This can also be a function that returns a label. That function has the standard args \`(${standardArgs(
         language,
       ).join(
         ', ',
@@ -116,18 +115,26 @@ const middlewareFileExport = (
       ];
 };
 
-const authTestFunc = (language, testUrl = strLiteral(authJsonUrl('me'))) =>
+const authTestFunc = (
+  language,
+  testUrl = strLiteral(authJsonUrl('me')),
+  labelField = 'username',
+) =>
   block(
     comment(
       'You want to make a request to an endpoint that is either specifically designed to test auth, or one that every user will have access to. eg: `/me`.',
     ),
     comment(
-      'By returning the entire request object, you have access to the request and response data for testing purposes. Your connection label can access any data from the returned response using the `json.` prefix. eg: `{{json.username}}`.',
+      `Return the parsed response body. Your connection label can then use any field from it directly. eg: \`{{${labelField}}}\`.`,
     ),
-    fatArrowReturnFunctionDeclaration(
+    functionDeclaration(
       'test',
-      standardArgs(language),
-      zRequest(testUrl),
+      { args: standardArgs(language), isAsync: true },
+      variableAssignmentDeclaration(
+        RESPONSE_VAR,
+        awaitStatement(zRequest(testUrl)),
+      ),
+      returnStatement(`${RESPONSE_VAR}.data`),
     ),
   );
 
@@ -478,11 +485,13 @@ const digestAuthFile = (language) => {
       strLiteral(
         'https://httpbin.zapier-tooling.com/digest-auth/auth/myuser/mypass',
       ),
+      'user',
     ),
     authFileExport(
       language,
       'digest',
       '"digest" auth automatically creates "username" and "password" input fields. It also registers default middleware to create the authentication header.',
+      { connectionLabel: strLiteral('{{user}}') },
     ),
   ];
   return language === 'typescript'
