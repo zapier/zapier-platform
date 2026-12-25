@@ -595,7 +595,7 @@ This won't show logs from running locally with `zapier-platform test`, since tho
 
 **Usage**: `zapier-platform migrate FROMVERSION TOVERSION [PERCENT]`
 
-Start a migration to move users between different versions of your integration. You may also "revert" by simply swapping the from/to verion strings in the command line arguments (i.e. `zapier-platform migrate 1.0.1 1.0.0`).
+Start a migration to move users between different versions of your integration. You may also "revert" by simply swapping the from/to version strings in the command line arguments (i.e. `zapier-platform migrate 1.0.1 1.0.0`).
 
 **Only use this command to migrate users between non-breaking versions, use `zapier-platform deprecate` if you have breaking changes!**
 

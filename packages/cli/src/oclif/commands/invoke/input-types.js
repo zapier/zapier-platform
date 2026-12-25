@@ -22,7 +22,7 @@ const FALSE_STRINGS = new Set([
   'null',
 ]);
 
-const TRUE_STRINGS = new Set([['yes', 'yeah', 'y', 'true', 't', '1']]);
+const TRUE_STRINGS = new Set(['yes', 'yeah', 'y', 'true', 't', '1']);
 
 const NUMBER_CHARSET = '0123456789.-,';
 
