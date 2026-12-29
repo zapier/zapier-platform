@@ -42,7 +42,8 @@ const createAppRequestClient = (input, options) => {
     if (app.authentication.type === 'basic') {
       httpBefores.push(addBasicAuthHeader);
     } else if (app.authentication.type === 'digest') {
-      httpBefores.push(addDigestAuthHeader);
+      // Digest signs the full URL, so params must be in it before signing
+      httpBefores.push(addQueryParams, addDigestAuthHeader);
     } else if (app.authentication.type === 'oauth1') {
       httpBefores.push(oauth1SignRequest);
     }
