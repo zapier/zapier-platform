@@ -14,7 +14,9 @@ const buildDigestHeader = (username, password, url, method, creds) => {
     );
   }
 
-  const path = new URL(url).pathname;
+  // The signed uri has to match the request line, query string included
+  const { pathname, search } = new URL(url);
+  const path = pathname + search;
 
   const HA1 = md5(`${username}:${creds.realm}:${password}`);
   const HA2 = md5(`${method}:${path}`);

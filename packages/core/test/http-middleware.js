@@ -734,6 +734,44 @@ describe('http addDigestAuthHeader before middleware', () => {
     const json = await res.json();
     json.user.should.eql('joe');
   });
+
+  describe('with a query string', () => {
+    const url = `${HTTPBIN_URL}/digest-auth/auth/joe/mypass/MD5`;
+    const bundle = { authData: { username: 'joe', password: 'mypass' } };
+
+    const digestRequest = (req, app = {}) => {
+      const input = createInput(
+        { authentication: { type: 'digest' }, ...app },
+        {},
+        () => Promise.resolve({}),
+      );
+      return createAppRequestClient(input, { extraArgs: [{}, bundle] })(req);
+    };
+
+    it('signs a query string in the url', async () => {
+      const res = await digestRequest({ url: `${url}?page=2&q=a%20b` });
+      res.status.should.eql(200);
+    });
+
+    it('signs params', async () => {
+      const res = await digestRequest({ url, params: { page: 2, q: 'a b' } });
+      res.status.should.eql(200);
+      res.request.url.should.eql(`${url}?page=2&q=a%20b`);
+    });
+
+    it('signs params added by beforeRequest', async () => {
+      const addKey = (req) => ({
+        ...req,
+        params: { ...req.params, key: 'abc' },
+      });
+      const res = await digestRequest(
+        { url, params: { page: 2 } },
+        { beforeRequest: [addKey] },
+      );
+      res.status.should.eql(200);
+      res.request.url.should.eql(`${url}?page=2&key=abc`);
+    });
+  });
 });
 
 describe('http oauth1SignRequest before middelware', () => {
